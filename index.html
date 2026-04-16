@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Make Your Game Lab — Mr. Omar</title>
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Chakra+Petch:wght@400;500;600;700&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+
+<!-- Pyodide -->
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.2/full/pyodide.js"></script>
+
+<style>
+/* ═══════════════════════════════════════ */
+/*  TOKENS                                */
+/* ═══════════════════════════════════════ */
+:root{
+  --bg:       #09080f;
+  --bg-2:     #0e0d17;
+  --surface:  #14121f;
+  --surface-2:#1b1829;
+  --line:     #2a2640;
+  --line-soft:#1e1b30;
+  --text:     #e4e2f0;
+  --muted:    #8b87a8;
+  --faint:    #5a5678;
+  --neon:     #00ff88;
+  --neon-dim: #00cc6a;
+  --pink:     #ff44cc;
+  --pink-dim: #cc36a3;
+  --cyan:     #00ddff;
+  --amber:    #ffbb33;
+  --red:      #ff5555;
+  --ff-pixel: 'Press Start 2P', monospace;
+  --ff-body:  'Chakra Petch', system-ui, sans-serif;
+  --ff-code:  'Fira Code', 'Menlo', monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--ff-body);
+  line-height:1.6;
+  min-height:100vh;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ═══════ Scanline overlay (subtle) ═══════ */
+body::after{
+  content:"";position:fixed;inset:0;z-index:9999;
+  pointer-events:none;
+  background:repeating-linear-gradient(
+    0deg,
+    transparent 0px, transparent 2px,
+    rgba(0,0,0,0.04) 2px, rgba(0,0,0,0.04) 4px
+  );
+}
+
+/* ═══════ Loading ═══════ */
+#loading{
+  position:fixed;inset:0;z-index:10000;
+  background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;
+  transition:opacity .5s;
+}
+#loading.hidden{opacity:0;pointer-events:none}
+.load-bar{width:200px;height:4px;background:var(--line);border-radius:2px;overflow:hidden}
+.load-bar-inner{height:100%;width:30%;background:var(--neon);border-radius:2px;animation:loadPulse 1.2s ease infinite}
+@keyframes loadPulse{
+  0%{width:10%;margin-left:0}
+  50%{width:40%;margin-left:30%}
+  100%{width:10%;margin-left:90%}
+}
+#load-msg{font-family:var(--ff-pixel);font-size:9px;color:var(--neon);letter-spacing:.1em;text-shadow:0 0 12px rgba(0,255,136,.5)}
+
+/* ═══════ Hero ═══════ */
+.hero{
+  max-width:1100px;margin:0 auto;
+  padding:80px 36px 52px;
+  text-align:center;
+  position:relative;
+}
+.hero-badge{
+  display:inline-block;
+  font-family:var(--ff-pixel);font-size:9px;
+  color:var(--bg);background:var(--neon);
+  padding:6px 14px;letter-spacing:.15em;
+  margin-bottom:28px;
+  text-shadow:none;
+}
+h1{
+  font-family:var(--ff-pixel);font-size:clamp(28px,5vw,52px);
+  line-height:1.35;color:var(--text);
+  text-shadow:0 0 30px rgba(0,255,136,.25),0 0 60px rgba(0,255,136,.1);
+}
+h1 .accent{color:var(--neon)}
+h1 .accent2{color:var(--pink)}
+.hero-sub{
+  font-family:var(--ff-body);font-weight:400;font-size:18px;
+  color:var(--muted);max-width:580px;margin:22px auto 0;
+}
+.hero-stats{
+  display:flex;gap:32px;justify-content:center;flex-wrap:wrap;
+  margin-top:32px;
+  font-family:var(--ff-pixel);font-size:8px;color:var(--faint);
+  letter-spacing:.12em;
+}
+.hero-stats span b{color:var(--text);font-weight:normal}
+
+/* ═══════ Section Nav ═══════ */
+.nav{
+  max-width:1100px;margin:0 auto;
+  padding:28px 36px;
+  display:grid;grid-template-columns:repeat(3,1fr);gap:10px;
+  border-top:1px solid var(--line-soft);
+  border-bottom:1px solid var(--line-soft);
+}
+.nav a{
+  display:block;padding:16px 14px;
+  background:var(--surface);border:1px solid var(--line);
+  text-decoration:none;color:var(--text);transition:all .2s;
+}
+.nav a:hover{border-color:var(--neon);box-shadow:0 0 20px rgba(0,255,136,.08)}
+.nav-num{font-family:var(--ff-pixel);font-size:9px;color:var(--neon)}
+.nav-title{font-family:var(--ff-body);font-weight:600;font-size:15px;margin-top:6px}
+.nav-desc{font-size:12px;color:var(--muted);margin-top:4px}
+
+/* ═══════ Section / Chapter ═══════ */
+section.chapter{
+  max-width:1100px;margin:0 auto;
+  padding:72px 36px 56px;
+  border-bottom:1px solid var(--line-soft);
+  scroll-margin-top:20px;
+}
+.ch-head{
+  display:flex;align-items:center;gap:20px;flex-wrap:wrap;
+  margin-bottom:12px;padding-bottom:16px;border-bottom:1px dashed var(--line);
+}
+.ch-num{
+  font-family:var(--ff-pixel);font-size:11px;
+  color:var(--bg);background:var(--neon);
+  padding:6px 12px;letter-spacing:.12em;
+  flex-shrink:0;
+}
+.ch-title{font-family:var(--ff-pixel);font-size:clamp(16px,3vw,24px);line-height:1.3}
+.ch-tag{
+  font-family:var(--ff-code);font-size:11px;color:var(--faint);
+  margin-left:auto;padding:5px 10px;border:1px solid var(--line);
+}
+
+/* ═══ Learn block ═══ */
+.learn{
+  padding:24px 28px;margin:20px 0 16px;
+  background:rgba(0,221,255,.04);
+  border-left:3px solid var(--cyan);
+}
+.learn h3{
+  font-family:var(--ff-pixel);font-size:9px;
+  color:var(--cyan);letter-spacing:.2em;margin-bottom:12px;
+}
+.learn p{margin-bottom:10px;color:#d0cee0}
+.learn p:last-child{margin-bottom:0}
+.learn code{
+  font-family:var(--ff-code);font-size:.88em;
+  background:rgba(0,221,255,.1);color:var(--neon);
+  padding:2px 6px;border-radius:3px;
+}
+.learn ul,.learn ol{margin:8px 0 10px 20px;color:#d0cee0}
+.learn li{margin-bottom:6px}
+.learn .tip{
+  margin-top:14px;padding:12px 16px;
+  background:rgba(0,255,136,.06);border:1px dashed rgba(0,255,136,.25);
+  font-size:14px;color:var(--neon);
+}
+.learn .tip b{color:var(--amber)}
+
+/* ═══ Challenge block ═══ */
+.challenge{
+  padding:24px 28px;margin:28px 0 16px;
+  background:rgba(255,68,204,.04);
+  border-left:3px solid var(--pink);
+}
+.challenge h3{
+  font-family:var(--ff-pixel);font-size:9px;
+  color:var(--pink);letter-spacing:.2em;margin-bottom:10px;
+}
+.challenge h4{
+  font-family:var(--ff-body);font-weight:700;font-size:22px;margin-bottom:10px;
+}
+.challenge p{color:#d0cee0;margin-bottom:8px}
+.challenge p:last-child{margin-bottom:0}
+.challenge ul,.challenge ol{margin:8px 0 0 20px;color:#d0cee0}
+.challenge li{margin-bottom:6px}
+.challenge .ideas{
+  margin-top:14px;padding:12px 16px;
+  background:rgba(255,68,204,.06);border:1px dashed rgba(255,68,204,.25);
+  font-size:14px;color:var(--pink);
+}
+.challenge .ideas b{color:var(--amber)}
+
+/* ═══════ Code Cell ═══════ */
+.cell{
+  background:var(--bg-2);
+  border:1px solid var(--line);
+  margin:12px 0 32px;overflow:hidden;
+}
+.cell-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--line);
+}
+.cell-label{
+  display:flex;align-items:center;gap:10px;
+  font-family:var(--ff-pixel);font-size:8px;color:var(--muted);letter-spacing:.12em;
+}
+.dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.cell.example .dot{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+.cell.challenge-cell .dot{background:var(--pink);box-shadow:0 0 8px var(--pink)}
+.cell.sandbox .dot{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.cell-controls{display:flex;gap:8px}
+.cell-btn{
+  font-family:var(--ff-pixel);font-size:8px;
+  background:transparent;color:var(--muted);
+  border:1px solid var(--line);padding:5px 10px;
+  cursor:pointer;letter-spacing:.08em;text-transform:uppercase;
+  transition:all .15s;
+}
+.cell-btn:hover{color:var(--text);border-color:var(--text)}
+.cell-btn.run{color:var(--neon);border-color:var(--neon)}
+.cell-btn.run:hover{background:var(--neon);color:var(--bg)}
+.cell-btn.run.running{opacity:.5;cursor:wait}
+.cell-btn:disabled{opacity:.4;cursor:not-allowed}
+
+.code-editor{
+  width:100%;background:transparent;color:var(--text);
+  border:0;outline:0;resize:vertical;
+  font-family:var(--ff-code);font-size:13px;line-height:1.7;
+  padding:16px 18px;tab-size:4;min-height:60px;
+  white-space:pre;overflow-x:auto;
+}
+
+.cell-output{
+  border-top:1px solid var(--line);
+  max-height:0;overflow:hidden;transition:max-height .3s;
+  background:#060510;
+  position:relative;
+}
+.cell-output.visible{max-height:none;overflow:auto}
+.cell-output-inner{padding:14px 18px}
+.cell-output pre{
+  white-space:pre-wrap;color:#b8ffda;
+  font-family:var(--ff-code);font-size:13px;line-height:1.6;
+  text-shadow:0 0 6px rgba(0,255,136,.15);
+}
+.cell-output .err{color:var(--red);text-shadow:0 0 6px rgba(255,85,85,.15)}
+.cell-output img{max-width:100%;margin-top:10px;border:1px solid var(--line);display:block}
+.cell-output .placeholder{color:var(--faint);font-family:var(--ff-pixel);font-size:8px;text-shadow:none}
+
+/* ═══════ Divider ═══════ */
+.divider{
+  max-width:1100px;margin:0 auto;
+  padding:0 36px;
+  text-align:center;
+}
+.divider-inner{
+  border-top:1px solid var(--line);
+  padding:24px 0;
+  font-family:var(--ff-pixel);font-size:8px;
+  color:var(--faint);letter-spacing:.3em;
+}
+
+/* ═══════ Footer ═══════ */
+footer{
+  max-width:1100px;margin:0 auto;
+  padding:48px 36px 64px;text-align:center;
+  font-family:var(--ff-pixel);font-size:8px;
+  color:var(--faint);letter-spacing:.12em;line-height:2.4;
+}
+footer b{color:var(--muted);font-weight:normal}
+footer a{color:var(--neon);text-decoration:none}
+
+/* ═══════ Mobile ═══════ */
+@media(max-width:720px){
+  .hero{padding:52px 20px 36px}
+  .nav{grid-template-columns:1fr;padding:20px}
+  section.chapter{padding:48px 20px 40px}
+  .ch-tag{margin-left:0}
+  .hero-stats{gap:16px}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ LOADING ═══ -->
+<div id="loading">
+  <div style="font-family:var(--ff-pixel);font-size:18px;color:var(--neon);margin-bottom:8px;text-shadow:0 0 20px rgba(0,255,136,.4)">🎮</div>
+  <div class="load-bar"><div class="load-bar-inner"></div></div>
+  <div id="load-msg">LOADING PYTHON ENGINE...</div>
+</div>
+
+<!-- ═══ HERO ═══ -->
+<header class="hero">
+  <div class="hero-badge">8TH GRADE CODING</div>
+  <h1><span class="accent">MAKE</span> YOUR<br><span class="accent2">GAME</span> LAB</h1>
+  <p class="hero-sub">Six stations. Learn a concept, run the example, then remix it into your own game. Python runs right here — no installs, no accounts.</p>
+  <div class="hero-stats">
+    <span><b>6</b> STATIONS</span>
+    <span><b>12</b> CODE CELLS</span>
+    <span><b>∞</b> CREATIVITY</span>
+    <span><b>0</b> INSTALLS</span>
+  </div>
+</header>
+
+<!-- ═══ NAV ═══ -->
+<nav class="nav">
+  <a href="#s1"><div class="nav-num">§ 01</div><div class="nav-title">🎲 Roll the Dice</div><div class="nav-desc">Random &amp; chance</div></a>
+  <a href="#s2"><div class="nav-num">§ 02</div><div class="nav-title">✊ Rock Paper Scissors</div><div class="nav-desc">If / elif / else</div></a>
+  <a href="#s3"><div class="nav-num">§ 03</div><div class="nav-title">🧙 Build a Hero</div><div class="nav-desc">Dictionaries &amp; lists</div></a>
+  <a href="#s4"><div class="nav-num">§ 04</div><div class="nav-title">⚔️ Battle Arena</div><div class="nav-desc">While loops &amp; functions</div></a>
+  <a href="#s5"><div class="nav-num">§ 05</div><div class="nav-title">🗺️ Choose Your Path</div><div class="nav-desc">Branching &amp; story</div></a>
+  <a href="#s6"><div class="nav-num">§ 06</div><div class="nav-title">🚀 Game Jam</div><div class="nav-desc">Make it yours</div></a>
+</nav>
+
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!--  §1 — ROLL THE DICE                                        -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section class="chapter" id="s1">
+  <div class="ch-head">
+    <div class="ch-num">01</div>
+    <div class="ch-title">🎲 Roll the Dice</div>
+    <div class="ch-tag">random · print · f-strings</div>
+  </div>
+
+  <div class="learn">
+    <h3>LEARN</h3>
+    <p>Every game needs <b>randomness</b> — dice rolls, loot drops, enemy spawns. Python's <code>random</code> module gives you that power.</p>
+    <ul>
+      <li><code>random.randint(1, 6)</code> — a random whole number between 1 and 6 (like a die)</li>
+      <li><code>random.choice(["sword", "shield", "potion"])</code> — picks one item from a list</li>
+      <li><code>random.random()</code> — a decimal between 0 and 1 (for percentage chances)</li>
+    </ul>
+    <p>Use <code>print(f"...")</code> to display results with labels. Put variables inside <code>{curly braces}</code>.</p>
+    <div class="tip"><b>Pro tip:</b> Run the example multiple times — you'll get different results each time. That's the magic of randomness!</div>
+  </div>
+
+  <div class="cell example">
+    <div class="cell-head">
+      <span class="cell-label"><span class="dot"></span>EXAMPLE · DICE ROLLER + LOOT TABLE</span>
+      <div class="cell-controls">
+        <button class="cell-btn" onclick="resetCell(this)">RESET</button>
+        <button class="cell-btn run" onclick="runCell(this)">▶ RUN</button>
+      </div>
+    </div>
+<textarea class="code-editor" spellcheck="false">import random
+
+# ─── ROLL SOME DICE ───────────────────────
+print("═══ DICE ROLLER ═══")
+d6 = random.randint(1, 6)
+d20 = random.randint(1, 20)
+print(f"🎲 Six-sided die:   {d6}")
+print(f"🎲 Twenty-sided die: {d20}")
+
+# ─── LOOT DROP TABLE ─────────────────────
+print("\n═══ LOOT DROP ═══")
+common  = ["Wooden Stick", "Old Boot", "Pebble", "Torn Map"]
+rare    = ["Iron Sword", "Leather Shield", "Health Potion"]
+epic    = ["Dragon Fang", "Phoenix Feather", "Shadow Cloak"]
+
+# Roll a d100 to decide rarity
+roll = random.randint(1, 100)
+
+if roll <= 60:
+    item = random.choice(common)
+    rarity = "COMMON ⚪"
+elif roll <= 90:
+    item = random.choice(rare)
+    rarity = "RARE 🔵"
+else:
+    item = random.choice(epic)
+    rarity = "EPIC 🟣"
+
+print(f"Roll: {roll}/100")
+print(f"You found: {item}  [{rarity}]")
+print(f"\n🔄 Run again for different loot!")</textarea>
+    <div class="cell-output"><div class="cell-output-inner"><pre class="placeholder">PRESS ▶ RUN — TRY IT MULTIPLE TIMES!</pre></div></div>
+  </div>
+
+  <div class="challenge">
+    <h3>YOUR TURN</h3>
+    <h4>🎰 Build a Slot Machine</h4>
+    <p>Create a slot machine that "spins" three reels. Each reel lands on a random emoji. If all three match → JACKPOT! If two match → small win. Otherwise → try again.</p>
+    <ul>
+      <li>Use <code>random.choice()</code> to pick from a list of emojis for each reel</li>
+      <li>Compare the three results with <code>==</code></li>
+      <li>Print the result with emojis and a message</li>
+    </ul>
+    <div class="ideas"><b>Make it yours:</b> Add more symbols, change the odds, add a coin balance that goes up and down, or make rare symbols worth more!</div>
+  </div>
+
+  <div class="cell challenge-cell">
+    <div class="cell-head">
+      <span class="cell-label"><span class="dot"></span>YOUR CODE · SLOT MACHINE</span>
+      <div class="cell-controls">
+        <button class="cell-btn" onclick="resetCell(this)">RESET</button>
+        <button class="cell-btn run" onclick="runCell(this)">▶ RUN</button>
+      </div>
+    </div>
+<textarea class="code-editor" spellcheck="false">import random
+
+print("═══ 🎰 SLOT MACHINE 🎰 ═══\n")
+
+# The symbols on each reel
+symbols = ["🍒", "🍋", "🔔", "⭐", "💎", "7️⃣"]
+
+# TODO 1 — Spin three reels (pick a random symbol for each)
+reel1 = random.choice(symbols)
+reel2 = ...
+reel3 = ...
+
+# Display the spin
+print(f"  [ {reel1} | {reel2} | {reel3} ]")
+print()
+
+# TODO 2 — Check for wins
+if reel1 == reel2 == reel3:
+    print("🎉 JACKPOT! All three match!")
+elif reel1 == reel2 or reel2 == reel3 or reel1 == reel3:
+    print("😄 Two match — small win!")
+else:
+    print("😅 No match. Try again!")
+
+# ──────────────────────────────────────────
+# BONUS IDEAS:
+# • Add a coin balance — start with 10, cost 1 per spin, win 5 or 20
+# • Run multiple spins in a loop
+# • Make 💎💎💎 worth more than 🍒🍒🍒
+# • Add a "nudge" — if 2 match, re-spin the third once
+</textarea>
+    <div class="cell-output"><div class="cell-output-inner"><pre class="placeholder">FILL IN THE TODOS, THEN RUN!</pre></div></div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!--  §2 — ROCK PAPER SCISSORS                                  -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section class="chapter" id="s2">
+  <div class="ch-head">
+    <div class="ch-num">02</div>
+    <div class="ch-title">✊ Rock Paper Scissors</div>
+    <div class="ch-tag">if · elif · else</div>
+  </div>
+
+  <div class="learn">
+    <h3>LEARN</h3>
+    <p>Games are full of <b>decisions</b>. Python uses <code>if</code>, <code>elif</code>, and <code>else</code> to make choices based on conditions.</p>
+    <ul>
+      <li><code>if condition:</code> — do this if the condition is true</li>
+      <li><code>elif other_condition:</code> — otherwise check this</li>
+      <li><code>else:</code> — if nothing else matched, do this</li>
+    </ul>
+    <p>Compare values with <code>==</code> (equal), <code>!=</code> (not equal), <code>and</code>, <code>or</code>.</p>
+    <p>To get real input from you in the browser, use the built-in <code>ask("prompt")</code> function — it pops up a dialog box. Or just set your choice as a variable in the code!</p>
+  </div>
+
+  <div class="cell example">
+    <div class="cell-head">
+      <span class="cell-label"><span class="dot"></span>EXAMPLE · RPS VS COMPUTER</span>
+      <div class="cell-controls">
+        <button class="cell-btn" onclick="resetCell(this)">RESET</button>
+        <button class="cell-btn run" onclick="runCell(this)">▶ RUN</button>
+      </div>
+    </div>
+<textarea class="code-editor" spellcheck="false">import random
+
+print("═══ ✊✋✌️ ROCK PAPER SCISSORS ═══\n")
+
+# ── Change YOUR choice here, or use ask() ──
+your_choice = "rock"     # try: "rock", "paper", or "scissors"
+# your_choice = ask("Rock, paper, or scissors?")   # ← uncomment for popup!
+
+cpu_choice = random.choice(["rock", "paper", "scissors"])
+
+emoji = {"rock": "🪨", "paper": "📄", "scissors": "✂️"}
+print(f"You chose:      {emoji[your_choice]}  {your_choice}")
+print(f"Computer chose: {emoji[cpu_choice]}  {cpu_choice}")
+print()
+
+if your_choice == cpu_choice:
+    print("🤝 It's a TIE!")
+elif (your_choice == "rock" and cpu_choice == "scissors") or \
+     (your_choice == "paper" and cpu_choice == "rock") or \
+     (your_choice == "scissors" and cpu_choice == "paper"):
+    print("🎉 You WIN!")
+else:
+    print("💀 You LOSE!")
+</textarea>
+    <div class="cell-output"><div class="cell-output-inner"><pre class="placeholder">PRESS ▶ RUN — CHANGE your_choice TO PLAY!</pre></div></div>
+  </div>
+
+  <div class="challenge">
+    <h3>YOUR TURN</h3>
+    <h4>🏆 Best-of-5 Tournament</h4>
+    <p>Turn this into a <b>best-of-5</b> series! The first to win 3 rounds takes the match.</p>
+    <ul>
+      <li>Use a <code>while</code> loop that runs until someone has 3 wins</li>
+      <li>Each round, pick a random choice for both player and computer</li>
+      <li>Track scores and print each round's result</li>
+      <li>At the end, announce the champion</li>
+    </ul>
+    <div class="ideas"><b>Make it yours:</b> Add "lizard" and "Spock" (from Big Bang Theory)! Or create totally custom weapons — "fire beats ice, ice beats wind, wind beats fire" — make up your own rules!</div>
+  </div>
+
+  <div class="cell challenge-cell">
+    <div class="cell-head">
+      <span class="cell-label"><span class="dot"></span>YOUR CODE · TOURNAMENT</span>
+      <div class="cell-controls">
+        <button class="cell-btn" onclick="resetCell(this)">RESET</button>
+        <button class="cell-btn run" onclick="runCell(this)">▶ RUN</button>
+      </div>
+    </div>
+<textarea class="code-editor" spellcheck="false">import random
+
+print("═══ 🏆 BEST-OF-5 TOURNAMENT 🏆 ═══\n")
+
+choices = ["rock", "paper", "scissors"]
+emoji = {"rock": "🪨", "paper": "📄", "scissors": "✂️"}
+
+player_wins = 0
+cpu_wins = 0
+round_num = 0
+
+# TODO — Loop until someone gets 3 wins
+while player_wins < 3 and cpu_wins < 3:
+    round_num += 1
+    
+    # Both pick randomly (or use ask() for real input!)
+    player = random.choice(choices)
+    cpu = random.choice(choices)
+    
+    print(f"─── Round {round_num} ───")
+    print(f"You: {emoji[player]}  vs  CPU: {emoji[cpu]}")
+    
+    # TODO — Decide who wins this round
+    # Hint: copy the if/elif/else logic from the example
+    # If player wins:  player_wins += 1 and print "You take this round!"
+    # If cpu wins:     cpu_wins += 1 and print "CPU takes this round!"
+    # If tie:          print "Tie — redo!"  (and don't add to scores)
+    
+    ...
+    
+    print(f"Score: You {player_wins} — {cpu_wins} CPU\n")
+
+# TODO — Announce the champion
+print("═══ FINAL RESULT ═══")
+if player_wins == 3:
+    print("🎉 YOU ARE THE CHAMPION!")
+else:
+    print("🤖 CPU WINS THIS TIME!")
+</textarea>
+    <div class="cell-output"><div class="cell-output-inner"><pre class="placeholder">FILL IN THE GAME LOGIC, THEN RUN!</pre></div></div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!--  §3 — BUILD A HERO                                         -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section class="chapter" id="s3">
+  <div class="ch-head">
+    <div class="ch-num">03</div>
+    <div class="ch-title">🧙 Build a Hero</div>
+    <div class="ch-tag">dictionaries · lists</div>
+  </div>
+
+  <div class="learn">
+    <h3>LEARN</h3>
+    <p>Every game character has <b>stats</b> — HP, attack, defense, inventory. Python <b>dictionaries</b> are perfect for this: they store labeled data.</p>
+    <ul>
+      <li><code>hero = {"name": "Aria", "hp": 100, "attack": 15}</code></li>
+      <li>Access values: <code>hero["hp"]</code> → 100</li>
+      <li>Change values: <code>hero["hp"] = 80</code></li>
+      <li>Add new keys: <code>hero["shield"] = True</code></li>
+    </ul>
+    <p><b>Lists</b> hold collections: <code>inventory = ["sword", "potion", "map"]</code></p>
+    <ul>
+      <li>Add items: <code>inventory.append("gold key")</code></li>
+      <li>Check items: <code>"sword" in inventory</code> → True</li>
+      <li>Count items: <code>len(inventory)</code> → 3</li>
+    </ul>
+  </div>
+
+  <div class="cell example">
+    <div class="cell-head">
+      <span class="cell-label"><span class="dot"></span>EXAMPLE · RPG CHARACTER CREATOR</span>
+      <div class="cell-controls">
+        <button class="cell-btn" onclick="resetCell(this)">RESET</button>
+        <button class="cell-btn run" onclick="runCell(this)">▶ RUN</button>
+      </div>
+    </div>
+<textarea class="code-editor" spellcheck="false">import random
+
+print("═══ ⚔️ CHARACTER CREATOR ═══\n")
+
+# ── Character classes with base stats ──
+classes = {
+    "Warrior": {"hp": 120, "attack": 18, "defense": 14, "magic": 4, "weapon": "Greatsword"},
+    "Mage":    {"hp": 70,  "attack": 8,  "defense": 6,  "magic": 22, "weapon": "Staff of Fire"},
+    "Rogue":   {"hp": 85,  "attack": 14, "defense": 8,  "magic": 10, "weapon": "Twin Daggers"},
+}
+
+# Pick a class
+chosen_class = "Mage"        # ← Change this to try different classes!
+base = classes[chosen_class]
+
+# Build the character with some random variation
+hero = {
+    "name":    "Shadow",     # ← Change your name!
+    "class":   chosen_class,
+    "level":   1,
+    "hp":      base["hp"]      + random.randint(-5, 10),
+    "attack":  base["attack"]  + random.randint(-2, 4),
+    "defense": base["defense"] + random.randint(-2, 4),
+    "magic":   base["magic"]   + random.randint(-2, 4),
+    "weapon":  base["weapon"],
+    "gold":    random.randint(10, 50),
+}
+inventory = [base["weapon"], "Health Potion", "Bread"]
+
+# Display the character sheet
+print(f"  Name:    {hero['name']}")
+print(f"  Class:   {hero['class']}")
+print(f"  Level:   {hero['level']}")
+print(f"  ❤️ HP:     {hero['hp']}")
+print(f"  ⚔️ ATK:    {hero['attack']}")
+print(f"  🛡️ DEF:    {hero['defense']}")
+print(f"  ✨ MAG:    {hero['magic']}")
+print(f"  🗡️ Weapon: {hero['weapon']}")
+print(f"  💰 Gold:   {hero['gold']}")
+print(f"\n  🎒 Inventory: {', '.join(inventory)}")
+
+# Power rating
+power = hero["attack"] + hero["defense"] + hero["magic"]
+print(f"\n  ⚡ Total Power Rating: {power}")
+</textarea>
+    <div class="cell-output"><div class="cell-output-inner"><pre class="placeholder">PRESS ▶ RUN — CHANGE THE CLASS AND NAME!</pre></div></div>
+  </div>
+
+  <div class="challenge">
+    <h3>YOUR TURN</h3>
+    <h4>🎭 Design Your Own Classes</h4>
+    <p>Create <b>at least 2 new character classes</b> (Ninja? Healer? Necromancer? Bard? Robot?) and add them to the <code>classes</code> dictionary. Then build a <b>party of 3 random heroes</b> and display them all.</p>
+    <ul>
+      <li>Add your classes to the <code>classes</code> dictionary with balanced stats</li>
+      <li>Use a <code>for</code> loop to create 3 characters with random classes</li>
+      <li>Store them in a list and display each one</li>
+      <li>At the end, show which hero has the highest power rating</li>
+    </ul>
+    <div class="ideas"><b>Make it yours:</b> Add special abilities to each class ("fireball", "backstab", "heal"), or create a rival team and compare total power!</div>
+  </div>
+
+  <div class="cell challenge-cell">
+    <div class="cell-head">
+      <span class="cell-label"><span class="dot"></span>YOUR CODE · CUSTOM CLASSES + PARTY</span>
+      <div class="cell-controls">
+        <button class="cell-btn" onclick="resetCell(this)">RESET</button>
+        <button class="cell-btn run" onclick="runCell(this)">▶ RUN</button>
+      </div>
+    </div>
+<textarea class="code-editor" spellcheck="false">import random
+
+print("═══ 🎭 PARTY BUILDER ═══\n")
+
+# ── Define your character classes ──
+classes = {
+    "Warrior": {"hp": 120, "attack": 18, "defense": 14, "magic": 4,  "weapon": "Greatsword"},
+    "Mage":    {"hp": 70,  "attack": 8,  "defense": 6,  "magic": 22, "weapon": "Staff of Fire"},
+    "Rogue":   {"hp": 85,  "attack": 14, "defense": 8,  "magic": 10, "weapon": "Twin Daggers"},
+    # TODO 1 — Add at least 2 more classes!
+    # "YourClass": {"hp": ??, "attack": ??, "defense": ??, "magic": ??, "weapon": "???"},
+}
+
+# Some cool names to pick from
+names = ["Shadow", "Blaze", "Storm", "Luna", "Frost", "Ember", "Raven", "Echo"]
+
+# TODO 2 — Build a party of 3 random heroes
+party = []
+for i in range(3):
+    name = random.choice(names)
+    cls  = random.choice(list(classes.keys()))
+    base = classes[cls]
+    
+    hero = {
+        "name":   name,
+        "class":  cls,
+        "hp":     base["hp"] + random.randint(-5, 10),
+        "attack": base["attack"] + random.randint(-2, 4),
+        "defense":base["defense"] + random.randint(-2, 4),
+        "magic":  base["magic"] + random.randint(-2, 4),
+        "weapon": base["weapon"],
+    }
+    party.append(hero)
+
+# TODO 3 — Display each hero
+for i, hero in enumerate(party):
+    print(f"─── Hero #{i+1} ───")
+    print(f"  {hero['name']} the {hero['class']}")
+    print(f"  ❤️ {hero['hp']}  ⚔️ {hero['attack']}  🛡️ {hero['defense']}  ✨ {hero['magic']}")
+    print(f"  🗡️ {hero['weapon']}")
+    print()
+
+# TODO 4 — Find the strongest hero (highest attack + defense + magic)
+# Hint: use a loop or max() with a key function
+# best = ...
+# print(f"⚡ MVP: {best['name']} the {best['class']}!")
+</textarea>
+    <div class="cell-output"><div class="cell-output-inner"><pre class="placeholder">ADD YOUR CLASSES, THEN BUILD A PARTY!</pre></div></div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!--  §4 — BATTLE ARENA                                         -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section class="chapter" id="s4">
+  <div class="ch-head">
+    <div class="ch-num">04</div>
+    <div class="ch-title">⚔️ Battle Arena</div>
+    <div class="ch-tag">while · functions · game loop</div>
+  </div>
+
+  <div class="learn">
+    <h3>LEARN</h3>
+    <p>The heart of every game is the <b>game loop</b> — a <code>while</code> loop that keeps running until the game ends (someone wins, time runs out, etc.).</p>
+    <ul>
+      <li><code>while hero_hp > 0 and monster_hp > 0:</code> — keep fighting until someone drops to 0</li>
+      <li>Each pass through the loop = one "turn"</li>
+      <li><code>break</code> jumps out of the loop early</li>
+    </ul>
+    <p><b>Functions</b> keep your code organized:</p>
+    <ul>
+      <li><code>def attack(attacker, defender):</code> — a reusable action</li>
+      <li>Functions can <code>return</code> values (like damage dealt)</li>
+      <li>Call them: <code>damage = attack(hero, monster)</code></li>
+    </ul>
+    <div class="tip"><b>Game design tip:</b> Add some randomness to damage so each fight feels different! <code>damage = base_attack + random.randint(-3, 5)</code></div>
+  </div>
+
+  <div class="cell example">
+    <div class="cell-head">
+      <span class="cell-label"><span class="dot"></span>EXAMPLE · TURN-BASED BATTLE</span>
+      <div class="cell-controls">
+        <button class="cell-btn" onclick="resetCell(this)">RESET</button>
+        <button class="cell-btn run" onclick="runCell(this)">▶ RUN</button>
+      </div>
+    </div>
+<textarea class="code-editor" spellcheck="false">import random
+
+print("═══ ⚔️ BATTLE ARENA ═══\n")
+
+# ── Fighters ──
+hero    = {"name": "Knight", "hp": 100, "max_hp": 100, "attack": 18, "defense": 10}
+monster = {"name": "Dragon", "hp": 120, "max_hp": 120, "attack": 22, "defense": 8}
+
+def calc_damage(attacker, defender):
+    """Calculate damage with randomness and defense."""
+    raw = attacker["attack"] + random.randint(-4, 6)
+    blocked = defender["defense"] // 3
+    return max(1, raw - blocked)    # always deal at least 1
+
+def hp_bar(fighter):
+    """Return a visual HP bar."""
+    pct = fighter["hp"] / fighter["max_hp"]
+    filled = int(pct * 15)
+    bar = "█" * filled + "░" * (15 - filled)
+    return f"[{bar}] {fighter['hp']}/{fighter['max_hp']}"
+
+# ── FIGHT! ──
+turn = 0
+while hero["hp"] > 0 and monster["hp"] > 0:
+    turn += 1
+    print(f"── Turn {turn} ──")
+    
+    # Hero attacks
+    dmg = calc_damage(hero, monster)
+    monster["hp"] = max(0, monster["hp"] - dmg)
+    print(f"🗡️ {hero['name']} hits {monster['name']} for {dmg} damage!")
+    
+    if monster["hp"] <= 0:
+        break
+    
+    # Monster attacks
+    dmg = calc_damage(monster, hero)
+    hero["hp"] = max(0, hero["hp"] - dmg)
+    print(f"🐉 {monster['name']} hits {hero['name']} for {dmg} damage!")
+    
+    # Show HP
+    print(f"  {hero['name']:>8}: {hp_bar(hero)}")
+    print(f"  {monster['name']:>8}: {hp_bar(monster)}")
+    print()
+
+# ── Result ──
+print("═══ BATTLE OVER ═══")
+if hero["hp"] > 0:
+    print(f"🎉 {hero['name']} WINS with {hero['hp']} HP remaining!")
+else:
+    print(f"💀 {monster['name']} WINS! {hero['name']} has fallen...")</textarea>
+    <div class="cell-output"><div class="cell-output-inner"><pre class="placeholder">PRESS ▶ RUN — EVERY FIGHT IS DIFFERENT!</pre></div></div>
+  </div>
+
+  <div class="challenge">
+    <h3>YOUR TURN</h3>
+    <h4>🐉 Boss Fight with Abilities</h4>
+    <p>Level up the battle! Add <b>special abilities</b> the hero can use:</p>
+    <ul>
+      <li><b>Heavy Strike</b> — deals 2× damage but skips defense</li>
+      <li><b>Heal</b> — restores 20–30 HP (but you miss your attack turn)</li>
+      <li><b>Shield Block</b> — take half damage this turn</li>
+    </ul>
+    <p>Each turn, randomly pick whether the hero uses a normal attack or a special move. The boss should be tougher — higher HP, maybe a special attack of its own!</p>
+    <div class="ideas"><b>Make it yours:</b> Add a mana system (abilities cost mana), give the boss phases (enraged below 30% HP!), add critical hits (5% chance to deal 3× damage), or create a potion inventory!</div>
+  </div>
+
+  <div class="cell challenge-cell">
+    <div class="cell-head">
+      <span class="cell-label"><span class="dot"></span>YOUR CODE · BOSS FIGHT</span>
+      <div class="cell-controls">
+        <button class="cell-btn" onclick="resetCell(this)">RESET</button>
+        <button class="cell-btn run" onclick="runCell(this)">▶ RUN</button>
+      </div>
+    </div>
+<textarea class="code-editor" spellcheck="false">import random
+
+print("═══ 🐉 BOSS FIGHT 🐉 ═══\n")
+
+hero = {"name": "Paladin", "hp": 100, "max_hp": 100, "attack": 16, "defense": 12, "potions": 2}
+boss = {"name": "Demon King", "hp": 200, "max_hp": 200, "attack": 20, "defense": 10}
+
+def hp_bar(f):
+    pct = f["hp"] / f["max_hp"]
+    filled = int(pct * 20)
+    return f"[{'█'*filled}{'░'*(20-filled)}] {f['hp']}/{f['max_hp']}"
+
+turn = 0
+while hero["hp"] > 0 and boss["hp"] > 0:
+    turn += 1
+    print(f"── Turn {turn} ──")
+    
+    # TODO — Pick a move for the hero
+    # Options: "attack", "heavy_strike", "heal", "shield"
+    # You can pick randomly:   move = random.choice(["attack", "attack", "heavy_strike", "heal"])
+    # Or decide based on HP:   if hero["hp"] < 30 and hero["potions"] > 0: move = "heal"
+    
+    move = "attack"   # ← Replace with your logic!
+    
+    if move == "attack":
+        dmg = hero["attack"] + random.randint(-3, 5) - boss["defense"] // 3
+        dmg = max(1, dmg)
+        boss["hp"] = max(0, boss["hp"] - dmg)
+        print(f"  🗡️ {hero['name']} attacks for {dmg} damage!")
+    
+    # TODO — Add heavy_strike, heal, and shield moves here
+    # elif move == "heavy_strike":
+    #     ...
+    # elif move == "heal":
+    #     ...
+    
+    if boss["hp"] <= 0:
+        break
+    
+    # Boss attacks (TODO: add boss special moves!)
+    dmg = boss["attack"] + random.randint(-3, 8) - hero["defense"] // 3
+    dmg = max(1, dmg)
+    hero["hp"] = max(0, hero["hp"] - dmg)
+    print(f"  👹 {boss['name']} strikes for {dmg} damage!")
+    
+    print(f"  {hero['name']:>12}: {hp_bar(hero)}")
+    print(f"  {boss['name']:>12}: {hp_bar(boss)}")
+    print()
+
+print("\n═══ BATTLE OVER ═══")
+if hero["hp"] > 0:
+    print(f"🎉 {hero['name']} DEFEATS THE {boss['name'].upper()}!")
+else:
+    print(f"💀 The {boss['name']} wins... darkness spreads...")
+</textarea>
+    <div class="cell-output"><div class="cell-output-inner"><pre class="placeholder">ADD SPECIAL ABILITIES, THEN FIGHT!</pre></div></div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!--  §5 — CHOOSE YOUR PATH                                     -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section class="chapter" id="s5">
+  <div class="ch-head">
+    <div class="ch-num">05</div>
+    <div class="ch-title">🗺️ Choose Your Path</div>
+    <div class="ch-tag">branching · state · story</div>
+  </div>
+
+  <div class="learn">
+    <h3>LEARN</h3>
+    <p>Text adventure games are built on <b>branching logic</b> — each choice leads to a different path. The trick is tracking <b>state</b>: where the player is, what they have, what they've done.</p>
+    <ul>
+      <li>Use a <code>location</code> variable to track where the player is</li>
+      <li>Use a <code>list</code> for inventory: <code>inventory = []</code></li>
+      <li>Use <code>if/elif</code> chains to handle each location</li>
+      <li>Use <code>ask("What do you do?")</code> for real player choices!</li>
+    </ul>
+    <div class="tip"><b>Story tip:</b> Great adventures have <b>consequences</b> — picking up the key in Room 1 lets you unlock the door in Room 3. Use <code>"key" in inventory</code> to check!</div>
+  </div>
+
+  <div class="cell example">
+    <div class="cell-head">
+      <span class="cell-label"><span class="dot"></span>EXAMPLE · MINI DUNGEON CRAWL</span>
+      <div class="cell-controls">
+        <button class="cell-btn" onclick="resetCell(this)">RESET</button>
+        <button class="cell-btn run" onclick="runCell(this)">▶ RUN</button>
+      </div>
+    </div>
+<textarea class="code-editor" spellcheck="false">import random
+
+print("═══ 🗺️ THE CURSED DUNGEON ═══\n")
+
+# ── Game state ──
+inventory = []
+hp = 100
+location = "entrance"
+game_over = False
+
+while not game_over:
+    print(f"\n❤️ HP: {hp}  |  🎒 Inventory: {inventory if inventory else '(empty)'}")
+    print("─" * 40)
+    
+    if location == "entrance":
+        print("You stand at the dungeon entrance. Torches flicker on the walls.")
+        print("You see TWO doors: one LEFT (blue glow) and one RIGHT (red glow).")
+        choice = ask("Go LEFT or RIGHT?").lower().strip()
+        
+        if "left" in choice:
+            location = "library"
+        elif "right" in choice:
+            location = "arena"
+        else:
+            print("You hesitate...")
+    
+    elif location == "library":
+        print("📚 A dusty library. Books line the walls.")
+        print("You spot a GOLDEN KEY on a desk and a SCROLL on the shelf.")
+        choice = ask("Take the KEY, read the SCROLL, or go BACK?").lower().strip()
+        
+        if "key" in choice:
+            if "golden key" not in inventory:
+                inventory.append("golden key")
+                print("🔑 You pocket the golden key!")
+            else:
+                print("You already have it.")
+        elif "scroll" in choice:
+            print("📜 The scroll reads: 'The treasure lies beyond the locked door...'")
+        elif "back" in choice:
+            location = "entrance"
+    
+    elif location == "arena":
+        print("⚔️ A fighting arena! A GOBLIN blocks a locked TREASURE DOOR.")
+        choice = ask("FIGHT the goblin, or go BACK?").lower().strip()
+        
+        if "fight" in choice:
+            print("You charge at the goblin!")
+            if random.random() < 0.7:
+                print("💥 You defeat the goblin!")
+                if "golden key" in inventory:
+                    print("🔑 You use the golden key on the treasure door...")
+                    location = "treasure"
+                else:
+                    print("🔒 The treasure door is locked. You need a key...")
+            else:
+                dmg = random.randint(15, 30)
+                hp -= dmg
+                print(f"💀 The goblin hits you for {dmg} damage!")
+                if hp <= 0:
+                    print("\n☠️ GAME OVER — You have fallen!")
+                    game_over = True
+        elif "back" in choice:
+            location = "entrance"
+    
+    elif location == "treasure":
+        gold = random.randint(100, 500)
+        print(f"\n🏆 THE TREASURE ROOM!")
+        print(f"💰 You find {gold} gold coins and a legendary sword!")
+        print(f"🎉 YOU WIN! Final HP: {hp}")
+        game_over = True
+
+print("\n═══ GAME OVER ═══")</textarea>
+    <div class="cell-output"><div class="cell-output-inner"><pre class="placeholder">PRESS ▶ RUN — MAKE CHOICES IN THE POPUPS!</pre></div></div>
+  </div>
+
+  <div class="challenge">
+    <h3>YOUR TURN</h3>
+    <h4>🏰 Build Your Own Adventure</h4>
+    <p>Create an original text adventure with <b>at least 5 locations</b>, items to collect, and <b>multiple endings</b>.</p>
+    <ul>
+      <li>Theme it however you want — haunted school, space station, underwater lab, zombie mall, enchanted forest...</li>
+      <li>At least one puzzle (need an item to progress)</li>
+      <li>At least one random encounter (fight or escape)</li>
+      <li>At least 2 different endings (win, lose, secret ending)</li>
+    </ul>
+    <div class="ideas"><b>Make it yours:</b> Add an NPC who gives hints, a shop where you spend gold, a riddle to solve, a timer (limited turns), or a map that prints your location with emojis!</div>
+  </div>
+
+  <div class="cell challenge-cell">
+    <div class="cell-head">
+      <span class="cell-label"><span class="dot"></span>YOUR CODE · YOUR ADVENTURE</span>
+      <div class="cell-controls">
+        <button class="cell-btn" onclick="resetCell(this)">RESET</button>
+        <button class="cell-btn run" onclick="runCell(this)">▶ RUN</button>
+      </div>
+    </div>
+<textarea class="code-editor" spellcheck="false">import random
+
+# ═══ YOUR ADVENTURE — CHANGE EVERYTHING! ═══
+
+title = "THE HAUNTED SCHOOL"     # ← Your game's title
+print(f"═══ 🏰 {title} 🏰 ═══\n")
+
+# ── Game state ──
+inventory = []
+hp = 100
+location = "hallway"
+game_over = False
+turns = 0
+
+while not game_over:
+    turns += 1
+    print(f"\n❤️ HP: {hp}  |  🎒 {inventory if inventory else '(empty)'}  |  ⏱️ Turn {turns}")
+    print("─" * 40)
+    
+    if location == "hallway":
+        print("You're in a dark school hallway. Lockers line the walls.")
+        print("Doors lead to the CAFETERIA, the GYM, and the LIBRARY.")
+        choice = ask("Where do you go?").lower().strip()
+        
+        # TODO — send the player to different locations based on choice
+        if "cafeteria" in choice:
+            location = "cafeteria"
+        # elif ...
+        #     ...
+    
+    elif location == "cafeteria":
+        print("🍽️ The cafeteria is empty. Something moved in the kitchen...")
+        choice = ask("Investigate the KITCHEN or go BACK?").lower().strip()
+        
+        # TODO — what happens in the cafeteria?
+        if "back" in choice:
+            location = "hallway"
+    
+    # TODO — Add more locations!
+    # elif location == "gym":
+    #     ...
+    # elif location == "library":
+    #     ...
+    # elif location == "secret_room":
+    #     ...
+    
+    else:
+        print("You're lost in the dark...")
+        location = "hallway"
+    
+    # Safety: end after too many turns
+    if turns >= 50:
+        print("\n⏰ You spent too long exploring. The school locks you in forever...")
+        game_over = True
+
+print("\n═══ GAME OVER ═══")
+print(f"You lasted {turns} turns.")</textarea>
+    <div class="cell-output"><div class="cell-output-inner"><pre class="placeholder">BUILD YOUR WORLD, THEN PLAY IT!</pre></div></div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!--  §6 — GAME JAM                                             -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section class="chapter" id="s6">
+  <div class="ch-head">
+    <div class="ch-num">06</div>
+    <div class="ch-title">🚀 Game Jam</div>
+    <div class="ch-tag">open creative · your rules</div>
+  </div>
+
+  <div class="learn">
+    <h3>GAME JAM RULES</h3>
+    <p>This is <b>YOUR</b> sandbox. Build whatever game you want using everything you've learned. There are two starter templates below — pick one, or start completely from scratch.</p>
+    <p><b>Tools you now have:</b></p>
+    <ul>
+      <li><code>random</code> — dice rolls, loot drops, enemy behavior</li>
+      <li><code>if/elif/else</code> — choices, win/lose conditions</li>
+      <li><code>dictionaries</code> — characters, items, game data</li>
+      <li><code>while</code> loops — game loops, turn systems</li>
+      <li><code>functions</code> — reusable actions (attack, heal, shop)</li>
+      <li><code>lists</code> — inventories, high scores, enemy waves</li>
+      <li><code>ask("...")</code> — get real input from the player</li>
+    </ul>
+    <div class="tip"><b>Game ideas:</b> Trivia quiz show 🧠 · Trading card battle 🃏 · Survival simulator 🏝️ · Mystery detective 🔍 · Monster collector 👾 · Escape room 🔐 · Space trader 🚀 · Cooking game 🍳 · Sports manager ⚽ · Hacking simulator 💻</div>
+  </div>
+
+  <div class="challenge">
+    <h3>TEMPLATE A</h3>
+    <h4>🧠 Quiz Show Generator</h4>
+    <p>A trivia game with categories, scoring, lifelines, and a leaderboard. Great if you like making content!</p>
+  </div>
+
+  <div class="cell sandbox">
+    <div class="cell-head">
+      <span class="cell-label"><span class="dot"></span>TEMPLATE A · QUIZ SHOW</span>
+      <div class="cell-controls">
+        <button class="cell-btn" onclick="resetCell(this)">RESET</button>
+        <button class="cell-btn run" onclick="runCell(this)">▶ RUN</button>
+      </div>
+    </div>
+<textarea class="code-editor" spellcheck="false">import random
+
+print("═══ 🧠 QUIZ SHOW ═══\n")
+
+# ── Add YOUR questions! Each question is a dictionary. ──
+questions = [
+    {
+        "q": "What planet is known as the Red Planet?",
+        "options": ["Venus", "Mars", "Jupiter", "Saturn"],
+        "answer": "Mars",
+        "category": "Science",
+        "points": 100,
+    },
+    {
+        "q": "What is the largest ocean on Earth?",
+        "options": ["Atlantic", "Indian", "Arctic", "Pacific"],
+        "answer": "Pacific",
+        "category": "Geography",
+        "points": 100,
+    },
+    {
+        "q": "In Python, what does len() return?",
+        "options": ["The type", "The length", "The last item", "An error"],
+        "answer": "The length",
+        "category": "Coding",
+        "points": 200,
+    },
+    # TODO — Add at least 5 more questions! Mix up categories and points.
+]
+
+# Shuffle questions
+random.shuffle(questions)
+
+score = 0
+streak = 0
+total = len(questions)
+
+for i, q in enumerate(questions):
+    print(f"─── Question {i+1}/{total} [{q['category']}] ({q['points']} pts) ───")
+    print(f"  {q['q']}\n")
+    for j, opt in enumerate(q["options"]):
+        print(f"  {j+1}. {opt}")
+    
+    answer = ask(f"\nYour answer (1-{len(q['options'])})?").strip()
+    
+    try:
+        chosen = q["options"][int(answer) - 1]
+    except:
+        chosen = answer   # they typed the actual answer
+    
+    if chosen == q["answer"]:
+        streak += 1
+        bonus = 50 * (streak - 1) if streak > 1 else 0
+        earned = q["points"] + bonus
+        score += earned
+        print(f"  ✅ CORRECT! +{earned} pts" + (f" (🔥 {streak} streak bonus!)" if bonus else ""))
+    else:
+        streak = 0
+        print(f"  ❌ Wrong! The answer was: {q['answer']}")
+    
+    print(f"  Score: {score}\n")
+
+print("═══ FINAL SCORE ═══")
+print(f"🏆 You scored {score} points!")
+pct = sum(1 for q in questions if True) # placeholder
+if score > total * 150:
+    print("🌟 QUIZ MASTER!")
+elif score > total * 100:
+    print("😎 Great job!")
+else:
+    print("📚 Keep studying!")</textarea>
+    <div class="cell-output"><div class="cell-output-inner"><pre class="placeholder">ADD QUESTIONS, THEN PLAY YOUR QUIZ!</pre></div></div>
+  </div>
+
+  <div class="challenge">
+    <h3>TEMPLATE B</h3>
+    <h4>👾 Monster Collector</h4>
+    <p>Explore, find monsters, battle them, and add them to your collection. Great if you like strategy and creatures!</p>
+  </div>
+
+  <div class="cell sandbox">
+    <div class="cell-head">
+      <span class="cell-label"><span class="dot"></span>TEMPLATE B · MONSTER COLLECTOR</span>
+      <div class="cell-controls">
+        <button class="cell-btn" onclick="resetCell(this)">RESET</button>
+        <button class="cell-btn run" onclick="runCell(this)">▶ RUN</button>
+      </div>
+    </div>
+<textarea class="code-editor" spellcheck="false">import random
+
+print("═══ 👾 MONSTER COLLECTOR ═══\n")
+
+# ── Monster database — ADD YOUR OWN! ──
+all_monsters = [
+    {"name": "Flamepup",    "type": "🔥 Fire",    "hp": 30, "attack": 12, "rarity": "common"},
+    {"name": "Aquasnail",   "type": "💧 Water",   "hp": 40, "attack": 8,  "rarity": "common"},
+    {"name": "Thornbug",    "type": "🌿 Grass",   "hp": 35, "attack": 10, "rarity": "common"},
+    {"name": "Voltrat",     "type": "⚡ Electric","hp": 25, "attack": 15, "rarity": "rare"},
+    {"name": "Shadowfox",   "type": "🌑 Dark",    "hp": 28, "attack": 18, "rarity": "rare"},
+    {"name": "Crystaldrake","type": "💎 Crystal",  "hp": 50, "attack": 20, "rarity": "legendary"},
+    # TODO — Create more monsters! Be creative with names and types!
+]
+
+# Player state
+collection = []
+energy = 5         # each exploration costs 1 energy
+gold = 0
+
+print(f"You're a new Monster Collector! Explore to find and catch monsters.")
+print(f"You have {energy} energy points. Each exploration costs 1.\n")
+
+while energy > 0:
+    choice = ask(f"⚡ Energy: {energy} | 👾 Collected: {len(collection)} | 💰 Gold: {gold}\n\nEXPLORE, VIEW collection, or QUIT?").lower().strip()
+    
+    if "explore" in choice:
+        energy -= 1
+        
+        # Random encounter based on rarity
+        roll = random.randint(1, 100)
+        if roll <= 60:
+            pool = [m for m in all_monsters if m["rarity"] == "common"]
+        elif roll <= 90:
+            pool = [m for m in all_monsters if m["rarity"] == "rare"]
+        else:
+            pool = [m for m in all_monsters if m["rarity"] == "legendary"]
+        
+        if not pool:
+            pool = all_monsters
+        
+        wild = dict(random.choice(pool))   # copy it
+        wild["hp"] = wild["hp"] + random.randint(-5, 5)
+        
+        rarity_label = {"common": "⚪", "rare": "🔵", "legendary": "🟡"}
+        print(f"\n🌿 A wild {wild['name']} appeared! {wild['type']} {rarity_label[wild['rarity']]}")
+        print(f"   HP: {wild['hp']}  ATK: {wild['attack']}")
+        
+        action = ask("CATCH it or RUN?").lower().strip()
+        
+        if "catch" in action:
+            # Catch chance depends on rarity
+            chances = {"common": 0.8, "rare": 0.5, "legendary": 0.25}
+            if random.random() < chances[wild["rarity"]]:
+                collection.append(wild)
+                print(f"  ✅ Got it! {wild['name']} added to your collection!")
+            else:
+                print(f"  💨 {wild['name']} escaped!")
+        else:
+            print(f"  🏃 You ran away safely.")
+            gold += random.randint(5, 15)
+    
+    elif "view" in choice:
+        if not collection:
+            print("\n  Your collection is empty. Go explore!")
+        else:
+            print(f"\n═══ YOUR COLLECTION ({len(collection)} monsters) ═══")
+            for i, m in enumerate(collection):
+                print(f"  {i+1}. {m['name']} {m['type']} — HP:{m['hp']} ATK:{m['attack']}")
+    
+    elif "quit" in choice:
+        break
+
+print(f"\n═══ ADVENTURE OVER ═══")
+print(f"👾 Monsters collected: {len(collection)}")
+print(f"💰 Gold earned: {gold}")
+if collection:
+    best = max(collection, key=lambda m: m["attack"])
+    print(f"⭐ Strongest: {best['name']} (ATK: {best['attack']})")
+</textarea>
+    <div class="cell-output"><div class="cell-output-inner"><pre class="placeholder">ADD MONSTERS, THEN GO EXPLORING!</pre></div></div>
+  </div>
+
+  <div class="challenge" style="margin-top:40px">
+    <h3>BLANK CANVAS</h3>
+    <h4>🎨 Start From Scratch</h4>
+    <p>Don't want a template? Build <b>anything you want</b> from a blank cell. Here are some ideas to get you started:</p>
+    <ul>
+      <li>🔐 <b>Escape Room</b> — puzzles, locks, hidden clues, timer</li>
+      <li>🚀 <b>Space Trader</b> — buy low, sell high, upgrade your ship, avoid pirates</li>
+      <li>🍳 <b>Cooking Chaos</b> — pick ingredients, follow recipes, serve customers, get ratings</li>
+      <li>⚽ <b>Sports Manager</b> — draft players, set lineups, simulate games</li>
+      <li>💻 <b>Hacker Sim</b> — crack passwords, bypass firewalls, decrypt messages</li>
+      <li>🏝️ <b>Survival Island</b> — gather food, build shelter, explore, survive</li>
+    </ul>
+  </div>
+
+  <div class="cell sandbox">
+    <div class="cell-head">
+      <span class="cell-label"><span class="dot"></span>BLANK CANVAS · YOUR GAME</span>
+      <div class="cell-controls">
+        <button class="cell-btn" onclick="resetCell(this)">RESET</button>
+        <button class="cell-btn run" onclick="runCell(this)">▶ RUN</button>
+      </div>
+    </div>
+<textarea class="code-editor" spellcheck="false">import random
+
+# ═══════════════════════════════════════
+#  YOUR GAME STARTS HERE
+#  
+#  Tools available:
+#    random.randint(a, b)     — random number
+#    random.choice(list)      — pick from a list
+#    ask("prompt")            — get player input
+#    print(f"...")             — display text
+#    while / for              — loops
+#    if / elif / else         — decisions
+#    dictionaries & lists     — game data
+#
+#  Have fun! 🎮
+# ═══════════════════════════════════════
+
+print("═══ 🎮 MY GAME 🎮 ═══")
+print()
+
+# Start coding your game here!
+</textarea>
+    <div class="cell-output"><div class="cell-output-inner"><pre class="placeholder">YOUR IMAGINATION IS THE LIMIT!</pre></div></div>
+  </div>
+</section>
+
+
+<!-- ═══ FOOTER ═══ -->
+<footer>
+  <p><b>MAKE YOUR GAME LAB</b></p>
+  <p style="margin-top:10px">MR. OMAR · AUSTIN PEACE ACADEMY · SPRING 2026</p>
+  <p style="margin-top:14px">PYTHON RUNS IN YOUR BROWSER VIA <a href="https://pyodide.org" target="_blank">PYODIDE</a> · NO INSTALL · NO ACCOUNT</p>
+</footer>
+
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!--  SCRIPTS                                                    -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<script>
+let pyodide = null;
+const originalCode = new WeakMap();
+
+/* ─── Boot Pyodide ─── */
+async function initPyodide() {
+  const msg = document.getElementById('load-msg');
+  try {
+    msg.textContent = 'DOWNLOADING PYTHON...';
+    pyodide = await loadPyodide();
+    msg.textContent = 'LOADING GAME LIBRARIES...';
+    await pyodide.loadPackage(['micropip']);
+
+    // Set up the ask() helper
+    pyodide.runPython(`
+import sys, io
+from js import prompt as _js_prompt
+
+def ask(question=""):
+    """Get input from the player via a browser popup."""
+    result = _js_prompt(question)
+    if result is None:
+        return ""
+    return str(result)
+
+# Also override built-in input so students can use either
+import builtins
+builtins.input = ask
+    `);
+
+    msg.textContent = 'READY!';
+    // Save original code for resets
+    document.querySelectorAll('.code-editor').forEach(ta => {
+      originalCode.set(ta, ta.value);
+    });
+    setTimeout(() => document.getElementById('loading').classList.add('hidden'), 300);
+  } catch (err) {
+    msg.innerHTML = 'LOAD FAILED: ' + err.message;
+  }
+}
+initPyodide();
+
+/* ─── Reset cell to original code ─── */
+function resetCell(btn) {
+  const cell = btn.closest('.cell');
+  const ta = cell.querySelector('.code-editor');
+  if (originalCode.has(ta)) {
+    ta.value = originalCode.get(ta);
+    const out = cell.querySelector('.cell-output');
+    out.classList.remove('visible');
+    const inner = out.querySelector('.cell-output-inner');
+    inner.innerHTML = '<pre class="placeholder">PRESS ▶ RUN TO EXECUTE</pre>';
+  }
+}
+
+/* ─── Run Python in a cell ─── */
+async function runCell(btn) {
+  if (!pyodide) return;
+  const cell = btn.closest('.cell');
+  const code = cell.querySelector('.code-editor').value;
+  const out  = cell.querySelector('.cell-output');
+  const inner = out.querySelector('.cell-output-inner');
+
+  btn.classList.add('running');
+  btn.disabled = true;
+  out.classList.add('visible');
+  inner.innerHTML = '<pre class="placeholder">RUNNING...</pre>';
+
+  try {
+    // Fresh stdout/stderr
+    pyodide.runPython(`
+import sys, io
+sys.stdout = io.StringIO()
+sys.stderr = io.StringIO()
+    `);
+
+    // Execute
+    await pyodide.runPythonAsync(code);
+
+    // Collect output
+    const collected = pyodide.runPython(`
+import sys, json
+out_text = sys.stdout.getvalue()
+err_text = sys.stderr.getvalue()
+json.dumps({'out': out_text, 'err': err_text})
+    `);
+
+    const result = JSON.parse(collected);
+    let html = '';
+    if (result.out) html += '<pre>' + esc(result.out) + '</pre>';
+    if (result.err) html += '<pre class="err">' + esc(result.err) + '</pre>';
+    if (!html) html = '<pre class="placeholder">(NO OUTPUT — ADD SOME print() STATEMENTS!)</pre>';
+    inner.innerHTML = html;
+
+  } catch (err) {
+    inner.innerHTML = '<pre class="err">' + esc(err.message) + '</pre>';
+  } finally {
+    btn.classList.remove('running');
+    btn.disabled = false;
+  }
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ─── Tab key inserts spaces in code editors ─── */
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Tab' && e.target.classList.contains('code-editor')) {
+    e.preventDefault();
+    const ta = e.target;
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    ta.value = ta.value.substring(0, start) + '    ' + ta.value.substring(end);
+    ta.selectionStart = ta.selectionEnd = start + 4;
+  }
+});
+</script>
+
+</body>
+</html>
